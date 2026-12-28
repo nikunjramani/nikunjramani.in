@@ -18,6 +18,10 @@ from src.inbox.messages.repository import MessageRepository
 # here comes from the public contact form.
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
+# What an audit entry keeps of a message. The audit log has no expiry, so anything the visitor
+# wrote or that identifies them would outlive the message's own deletion and retention.
+_AUDITED_FIELDS = frozenset({"read", "replied", "spamScore", "createdAt"})
+
 
 def csv_safe(value: object) -> object:
     if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
@@ -89,9 +93,11 @@ class MessageService:
         before: Record[ContactMessage],
         after: ContactMessage | None,
     ) -> AuditEntry:
-        dumped = after.model_dump(mode="json", exclude_none=True) if after is not None else None
-        return AuditEntry(actor, action, self.repo.collection, doc_id, _dump(before), dumped)
+        dumped = _audited(after) if after is not None else None
+        return AuditEntry(
+            actor, action, self.repo.collection, doc_id, _audited(before.data), dumped
+        )
 
 
-def _dump(record: Record[ContactMessage]) -> dict[str, Any]:
-    return record.data.model_dump(mode="json", exclude_none=True)
+def _audited(message: ContactMessage) -> dict[str, Any]:
+    return message.model_dump(mode="json", exclude_none=True, include=set(_AUDITED_FIELDS))

@@ -63,6 +63,8 @@ checks. An `events.py` also needs its Eventarc trigger or Cloud Scheduler job in
   flags anywhere else.
 - **Firestore `order_by(field)` silently drops documents missing that field**; composite queries
   need a composite index in the schema's `x-firestore.indexes`; `in` queries cap at 30 values.
+- **The Storage emulator's variable is `STORAGE_EMULATOR_HOST`, with `http://`.** The Python client
+  ignores `FIREBASE_STORAGE_EMULATOR_HOST` and silently talks to the real bucket.
 - **Patch libraries where they're defined** in tests (`httpx.post`), not via another module's
   namespace — mypy `--strict` rejects non-re-exported attributes.
 - **System Python may not be 3.13.** The Makefile asks `uv python find 3.13`.

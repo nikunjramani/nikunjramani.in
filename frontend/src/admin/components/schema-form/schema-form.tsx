@@ -118,18 +118,12 @@ export function SchemaForm<T extends z.ZodTypeAny>({
   });
 
   const { isDirty } = form.formState;
+  // A restored draft is unsaved work even before another keystroke. Tracked here rather than by
+  // resetting with keepDefaultValues: react-hook-form refills a field that is undefined in the
+  // draft from its defaults, so anything cleared before the draft was saved would come back.
+  const hasUnsavedChanges = isDirty || (initialDraft !== null && !draftBannerDismissed);
 
-  useEffect(() => {
-    if (!autosaveKey) return;
-    const draft = loadDraft(autosaveKey);
-    if (!draft) return;
-    setInitialDraft(draft);
-    form.reset(nullsToUndefined(draft.values as z.infer<T>));
-    // Runs once on mount to check for a pre-existing draft — form.reset intentionally
-    // isn't a dependency (react-hook-form's own instance is stable per SchemaForm mount).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autosaveKey]);
-
+  // Subscribes before the draft effect below, so a restored draft reaches the live preview too.
   useEffect(() => {
     const subscription = form.watch((values) => {
       onValuesChange?.(values as z.infer<T>);
@@ -139,6 +133,19 @@ export function SchemaForm<T extends z.ZodTypeAny>({
     // own subscription object is stable across renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form]);
+
+  useEffect(() => {
+    if (!autosaveKey) return;
+    const draft = loadDraft(autosaveKey);
+    if (!draft) return;
+    setInitialDraft(draft);
+    form.reset(nullsToUndefined(draft.values as z.infer<T>));
+    // Remounted so optional sections the draft filled in open instead of staying collapsed.
+    setFieldTreeKey((k) => k + 1);
+    // Runs once on mount to check for a pre-existing draft — form.reset intentionally
+    // isn't a dependency (react-hook-form's own instance is stable per SchemaForm mount).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autosaveKey]);
 
   // Autosave: debounced so every keystroke doesn't hit localStorage, cleared on a
   // successful save (the server copy is now authoritative, so a stale local draft left
@@ -166,13 +173,13 @@ export function SchemaForm<T extends z.ZodTypeAny>({
   // Pages Router's routeChangeStart did, so this covers the case that's both the easiest to
   // lose work to (an accidental refresh) and the only one a generic hook can cover safely.
   useEffect(() => {
-    if (!isDirty) return;
+    if (!hasUnsavedChanges) return;
     function onBeforeUnload(e: BeforeUnloadEvent) {
       e.preventDefault();
     }
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isDirty]);
+  }, [hasUnsavedChanges]);
 
   const fields = formFieldEntries(entry.properties, entry.required);
 
@@ -183,6 +190,7 @@ export function SchemaForm<T extends z.ZodTypeAny>({
       await onSubmit(values);
       form.reset(values);
       if (autosaveKey) clearDraft(autosaveKey);
+      setDraftBannerDismissed(true);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -230,13 +238,13 @@ export function SchemaForm<T extends z.ZodTypeAny>({
         <div className="flex items-center gap-3 border-t border-border pt-4">
           <button
             type="submit"
-            disabled={saving || !isDirty}
+            disabled={saving || !hasUnsavedChanges}
             className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {submitLabel}
           </button>
-          {isDirty ? <span className="text-xs text-muted-foreground">Unsaved changes</span> : null}
+          {hasUnsavedChanges ? <span className="text-xs text-muted-foreground">Unsaved changes</span> : null}
         </div>
       </form>
     </FormProvider>

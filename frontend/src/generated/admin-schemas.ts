@@ -105,7 +105,12 @@ export const ADMIN_SCHEMAS = {
       qualification: { type: "string", minLength: 1, maxLength: 150 },
       field: { type: "string", maxLength: 150 },
       startYear: { type: "integer", minimum: 1950, maximum: 2100 },
-      endYear: { type: ["integer", "null"], minimum: 1950, maximum: 2100 },
+      endYear: {
+        type: ["integer", "null"],
+        minimum: 1950,
+        maximum: 2100,
+        description: "Leave empty while ongoing — the site shows 'present'.",
+      },
       grade: { type: "string", maxLength: 40 },
       location: { type: "string", maxLength: 80 },
       highlights: {
@@ -376,6 +381,7 @@ export const ADMIN_SCHEMAS = {
       },
       readingMinutes: { type: "integer", minimum: 1, maximum: 120 },
       featured: { type: "boolean", default: false },
+      order: { type: "integer", minimum: 0, default: 0 },
       visibility: {
         $schema: "https://json-schema.org/draft/2020-12/schema",
         $id: "enums/visibility.json",
@@ -1112,11 +1118,27 @@ export const ADMIN_SCHEMAS = {
     singleton: true,
     required: ["visibility"],
     properties: {
-      showBlog: { type: "boolean", default: false },
-      showTestimonials: { type: "boolean", default: false },
-      maintenanceMode: { type: "boolean", default: false },
+      showBlog: {
+        type: "boolean",
+        default: false,
+        description: "Reserved for the blog. No effect yet.",
+      },
+      showTestimonials: {
+        type: "boolean",
+        default: false,
+        description:
+          "Reserved. No effect yet: a project's testimonial always shows on its page.",
+      },
+      maintenanceMode: {
+        type: "boolean",
+        default: false,
+        description:
+          "Replaces every public page with a short maintenance message. Like every setting here, it applies only while visibility is public.",
+      },
       announcement: {
         type: "object",
+        description:
+          "A banner above every public page, shown while enabled and the message is filled in.",
         properties: {
           enabled: { type: "boolean", default: false },
           message: { type: "string", maxLength: 200 },

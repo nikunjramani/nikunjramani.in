@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
+from firebase_admin import auth
 
 from kernel.app import make_app
 from kernel.security import Actor, Admin, require_admin
@@ -77,7 +78,7 @@ def test_verify_token_ensures_a_firebase_app_exists_before_verifying() -> None:
     def _ensure_app() -> None:
         call_order.append("ensure_app")
 
-    def _verify_id_token(token: str) -> dict[str, object]:
+    def _verify_id_token(token: str, **_kwargs: object) -> dict[str, object]:
         call_order.append("verify_id_token")
         return {"uid": "admin-1", "admin": True}
 
@@ -104,3 +105,16 @@ def test_an_actor_without_an_email_claim_has_none() -> None:
         "kernel.security.auth.verify_id_token", return_value={"uid": "admin-1", "admin": True}
     ):
         assert require_admin("Bearer valid") == Actor(uid="admin-1", email=None)
+
+
+def test_a_revoked_token_is_401() -> None:
+    """An ID token outlives its owner's admin access by up to an hour unless Firebase is asked."""
+
+    def _verify(token: str, *, check_revoked: bool = False) -> dict[str, object]:
+        if check_revoked:
+            raise auth.RevokedIdTokenError("revoked")
+        return {"uid": "admin-1", "admin": True}
+
+    with patch("kernel.security.auth.verify_id_token", side_effect=_verify):
+        response = _client().get("/protected", headers={"Authorization": "Bearer valid"})
+    assert response.status_code == 401

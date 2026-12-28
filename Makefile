@@ -16,7 +16,7 @@ REGION     := asia-south1
 
 # Emulator wiring for running the API locally (the Admin SDK reads these from the process).
 EMULATORS  := FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
-              FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199 GOOGLE_CLOUD_PROJECT=$(PROJECT)
+              STORAGE_EMULATOR_HOST=http://127.0.0.1:9199 GOOGLE_CLOUD_PROJECT=$(PROJECT)
 
 .PHONY: help setup setup-frontend setup-backend dev dev-frontend dev-backend dev-emulators \
         gen validate lint lint-frontend lint-backend lint-infra test test-frontend \
@@ -98,6 +98,8 @@ deploy-api: ## Deploy IMAGE as the `api` Cloud Run service (PROJECT=…, IMAGE=�
 		--env-vars-file $(BACKEND)/deploy/$(PROJECT).yaml \
 		--set-secrets RESEND_API_KEY=RESEND_API_KEY:latest,CONTACT_EMAIL_TO=CONTACT_EMAIL_TO:latest \
 		--allow-unauthenticated --quiet
+	# After a rollback traffic is pinned to a revision, and a deploy alone never unpins it.
+	gcloud run services update-traffic api --project $(PROJECT) --region $(REGION) --to-latest --quiet
 
 deploy: ## Break-glass: terraform apply, rules, the API (IMAGE=…) and App Hosting
 	terraform -chdir=infra/terraform/envs/prod apply

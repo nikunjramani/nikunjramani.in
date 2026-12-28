@@ -29,6 +29,7 @@ class Post(BaseModel):
     tags: list[Tag] | None = Field(default=None, max_length=10)
     readingMinutes: conint(ge=1, le=120) | None = None
     featured: bool | None = False
+    order: conint(ge=0) | None = 0
     visibility: visibility_1.Visibility
     seo: seo_schema.Seo | None = None
     audit: audit_schema.Audit | None = None

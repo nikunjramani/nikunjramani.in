@@ -567,3 +567,43 @@ Entries BE-01…BE-38 were backfilled on 2026-10-16 from the code and its histor
 - **Outcome:** Cloud Logging groups a request's lines under its request entry. Cost: none.
 - **Related:** BE-44
 - **Since:** 2026-10-21
+
+### BE-54 · Every admin request checks that its token hasn't been revoked
+
+- **Where:** `verify_token` in [kernel/security.py](../../backend/kernel/security.py); `--revoke` in [set_admin_claim.py](../../infra/scripts/set_admin_claim.py)
+- **Decision:** `verify_id_token(..., check_revoked=True)`, and the script revokes the user's
+  refresh tokens as the admin panel already did.
+- **Why:** an ID token is valid for an hour and carries the `admin` claim it was issued with. A
+  removed admin was locked out of the panel but could still call the API until it expired.
+- **Outcome:** removal is immediate everywhere. Cost: one Firebase Auth lookup per admin request.
+- **Related:** BE-32
+- **Since:** 2026-12-28
+
+### BE-55 · The audit log never holds what a visitor sent
+
+- **Where:** `_AUDITED_FIELDS` in [inbox/messages/service.py](../../backend/src/inbox/messages/service.py)
+- **Decision:** a contact message's audit entries keep only `read`, `replied`, `spamScore` and `createdAt`.
+- **Why:** `audit_log` has no expiry. Copying the whole message there meant a deleted message, and
+  one past its two-year retention, lived on with its name, email, text and IP.
+- **Outcome:** deleting a message deletes it. Cost: the trail can't show what a deleted message said.
+- **Related:** IN-14
+- **Since:** 2026-12-28
+
+### BE-56 · A bad image is dropped; a failed download is retried
+
+- **Where:** `_BAD_IMAGE` in [media/processing/service.py](../../backend/src/media/processing/service.py); `process_image` in [image.py](../../backend/src/media/processing/image.py)
+- **Decision:** the download sits outside the `try`. Everything Pillow raises for unusable bytes is
+  logged and ends the event. Images with any kind of transparency are converted to RGBA, others to RGB.
+- **Why:** only `UnidentifiedImageError` was caught, so a truncated JPEG was retried by Eventarc for a
+  day. Palette PNGs and GIFs keep transparency outside RGBA mode and came out black.
+- **Related:** BE-52
+- **Since:** 2026-12-28
+
+### BE-57 · Values the user can't correct are cut to the schema's limit
+
+- **Where:** `submit` in [inbox/contact/service.py](../../backend/src/inbox/contact/service.py); `duplicate` in [content/projects/service.py](../../backend/src/content/projects/service.py)
+- **Decision:** the IP and user agent of a contact message, and the generated slug and title of a
+  duplicated project, are truncated before the model is built.
+- **Why:** they come from request headers or from the code itself. Over the limit they failed the
+  model's validation inside the service, which is a 500.
+- **Since:** 2026-12-28

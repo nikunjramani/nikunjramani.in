@@ -4,14 +4,17 @@ reserved slugs."""
 
 from __future__ import annotations
 
+from unittest.mock import MagicMock
+
 import pytest
 from google.cloud.firestore_v1 import Client
 
 from kernel.errors import NotFoundError, ValidationError
+from kernel.records import Record
 from kernel.security import Actor
 from shared.generated import Project
 from src.content.projects.repository import ProjectRepository
-from src.content.projects.service import ProjectService
+from src.content.projects.service import ProjectService, _with_suffix
 
 ACTOR = Actor(uid="admin-1", email="admin@example.com")
 
@@ -108,3 +111,22 @@ def test_reserved_slugs_are_refused(db: Client, clean_collection: str) -> None:
     for slug in ("public", "reorder"):
         with pytest.raises(ValidationError):
             svc.create(_project(slug), ACTOR, doc_id=slug)
+
+
+def test_duplicating_a_project_at_the_length_limits_still_fits() -> None:
+    repo = MagicMock()
+    repo.model = Project
+    repo.collection = "projects"
+    repo.exists.return_value = False
+    slug = "a" * 74 + "-bcdef"  # 80 characters; the cut for "-copy" lands on the hyphen
+    repo.require.return_value = Record(id=slug, data=_project(slug, title="T" * 100))
+
+    ProjectService(repo=repo).duplicate(slug, ACTOR)
+
+    copy = repo.create.call_args.args[0]
+    assert copy.slug == "a" * 74 + "-copy"
+    assert copy.title == "T" * 93 + " (copy)"
+
+
+def test_a_long_slug_leaves_room_for_the_copy_number() -> None:
+    assert _with_suffix("a" * 80, "-copy-12") == "a" * 72 + "-copy-12"

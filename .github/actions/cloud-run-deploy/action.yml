@@ -15,6 +15,11 @@ inputs:
   service_account:
     required: true
 
+outputs:
+  previous-revision:
+    description: "The revision that was serving before; empty on a first deploy"
+    value: ${{ steps.previous.outputs.revision }}
+
 runs:
   using: composite
   steps:
@@ -48,7 +53,8 @@ runs:
         tags: ${{ steps.target.outputs.image }}
         cache-from: type=gha,scope=api
         cache-to: type=gha,mode=max,scope=api
-    # Empty on the very first deploy to a project — then there is nothing to roll back to.
+    # The one carrying traffic, which after a rollback is not the latest. Empty on the very
+    # first deploy to a project — then there is nothing to roll back to.
     - name: Remember the serving revision
       id: previous
       shell: bash
@@ -57,7 +63,8 @@ runs:
         REGION: ${{ steps.target.outputs.region }}
       run: |
         rev=$(gcloud run services describe api --project "$PROJECT" --region "$REGION" \
-          --format='value(status.latestReadyRevisionName)' 2>/dev/null || true)
+          --format=json 2>/dev/null \
+          | jq -r '[.status.traffic[]? | select((.percent // 0) > 0)] | max_by(.percent) | .revisionName // empty' || true)
         echo "revision=$rev" >> "$GITHUB_OUTPUT"
     - name: Deploy
       shell: bash

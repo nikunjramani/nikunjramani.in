@@ -2,17 +2,12 @@
  * Firestore rules tests.
  *
  * The emulator alone does not prove the rules are right — you have to assert against them.
- * These cover the three claims .docs/plan/03-security.md makes.
+ * One claim: no client reads or writes anything (ADR 0025).
  */
-import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test, describe } from "node:test";
-import {
-  initializeTestEnvironment,
-  assertFails,
-  assertSucceeds,
-} from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { after, describe, test } from "node:test";
+import { initializeTestEnvironment, assertFails } from "@firebase/rules-unit-testing";
+import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 
 const env = await initializeTestEnvironment({
   projectId: "demo-rules",
@@ -23,53 +18,46 @@ const env = await initializeTestEnvironment({
   },
 });
 
-// Seed through the admin context, which bypasses rules — this is how real content arrives,
-// since the Python API writes with admin credentials.
+// Seeded with rules off — the way the Python API's Admin SDK writes. A complete, published
+// project with a confidential client: the document the old public-read rule exposed.
 await env.withSecurityRulesDisabled(async (ctx) => {
   const db = ctx.firestore();
-  await setDoc(doc(db, "projects/published"), { title: "Live", visibility: "public" });
-  await setDoc(doc(db, "projects/draft"), { title: "Draft", visibility: "draft" });
-  await setDoc(doc(db, "profile/main"), { name: "N", visibility: "public" });
-  await setDoc(doc(db, "profile/no-visibility"), { name: "oops" });
-  await setDoc(doc(db, "contact_messages/m1"), { email: "a@b.c" });
+  await setDoc(doc(db, "projects/published"), {
+    slug: "published",
+    title: "Live",
+    summary: "S",
+    kind: "professional",
+    status: "shipped",
+    visibility: "public",
+    client: { name: "Example Client", confidential: true },
+  });
+  await setDoc(doc(db, "profile/main"), { name: "N", headline: "H", visibility: "public" });
+  await setDoc(doc(db, "contact_messages/m1"), { email: "a@example.com" });
+  await setDoc(doc(db, "audit_log/a1"), { action: "update" });
 });
 
-const anon = env.unauthenticatedContext().firestore();
-const admin = env.authenticatedContext("uid-1", { admin: true }).firestore();
+const clients = {
+  anonymous: env.unauthenticatedContext().firestore(),
+  "an admin": env.authenticatedContext("uid-1", { admin: true }).firestore(),
+};
 
-describe("firestore rules", () => {
-  test("anonymous can read published content", async () => {
-    await assertSucceeds(getDoc(doc(anon, "projects/published")));
-    await assertSucceeds(getDoc(doc(anon, "profile/main")));
+after(() => env.cleanup());
+
+for (const [who, db] of Object.entries(clients)) {
+  describe(`${who} client`, () => {
+    for (const path of [
+      "projects/published",
+      "profile/main",
+      "contact_messages/m1",
+      "audit_log/a1",
+      "some_future_collection/x",
+      "projects/published/nested/x",
+    ]) {
+      test(`cannot read ${path}`, () => assertFails(getDoc(doc(db, path))));
+      test(`cannot write ${path}`, () => assertFails(setDoc(doc(db, path), { title: "x" })));
+    }
+
+    test("cannot list published projects", () =>
+      assertFails(getDocs(query(collection(db, "projects"), where("visibility", "==", "public")))));
   });
-
-  test("anonymous cannot read drafts", async () => {
-    await assertFails(getDoc(doc(anon, "projects/draft")));
-  });
-
-  test("a document missing `visibility` is unreadable", async () => {
-    // The trap called out in 03-security.md: null != 'public', so the read is denied
-    // and the site renders empty with no useful error.
-    await assertFails(getDoc(doc(anon, "profile/no-visibility")));
-  });
-
-  test("anonymous cannot write", async () => {
-    await assertFails(setDoc(doc(anon, "projects/published"), { title: "hacked" }));
-  });
-
-  test("even an admin client cannot write — ADR 0007", async () => {
-    await assertFails(setDoc(doc(admin, "projects/published"), { title: "via client" }));
-  });
-
-  test("contact_messages is invisible to everyone", async () => {
-    await assertFails(getDoc(doc(anon, "contact_messages/m1")));
-    await assertFails(getDoc(doc(admin, "contact_messages/m1")));
-  });
-
-  test("an unlisted collection is private by default", async () => {
-    await assertFails(getDoc(doc(anon, "audit_log/x")));
-    await assertFails(getDoc(doc(anon, "some_future_collection/x")));
-  });
-});
-
-process.on("exit", () => env.cleanup());
+}

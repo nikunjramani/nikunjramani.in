@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "profile.schema.json",
   "title": "Profile",
-  "description": "Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the security rule reads resource.data.visibility, and on a document missing the field that evaluates to null, the read is denied, and the site renders empty with no useful error.",
-  "x-version": "1.0.0",
+  "description": "Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the API's public read serves only documents whose visibility allows it, so one missing the field would leave the site empty with no useful error.",
+  "x-version": "1.0.1",
   "x-firestore": { "collection": "profile", "publicRead": true, "singleton": "main", "indexes": [] },
   "type": "object",
   "properties": {

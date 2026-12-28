@@ -59,3 +59,23 @@ def test_exif_orientation_is_applied_before_encoding() -> None:
     Image.new("RGB", (400, 200), (10, 20, 30)).save(buf, format="JPEG", exif=exif)
     result = process_image(buf.getvalue())
     assert (result.width, result.height) == (200, 400)
+
+
+def test_a_truncated_image_raises() -> None:
+    buf = BytesIO()
+    Image.effect_noise((200, 200), 50).convert("RGB").save(buf, format="JPEG")
+    with pytest.raises(OSError):
+        process_image(buf.getvalue()[: len(buf.getvalue()) // 2])
+
+
+def test_palette_transparency_survives() -> None:
+    """A palette PNG or GIF keeps its transparency outside the RGBA mode; converting it to RGB
+    turned clear areas black."""
+    image = Image.new("P", (20, 20), 0)
+    image.putpalette([0, 0, 0, 255, 0, 0])
+    buf = BytesIO()
+    image.save(buf, format="PNG", transparency=0)
+
+    decoded = Image.open(BytesIO(process_image(buf.getvalue()).original_webp))
+    assert decoded.mode == "RGBA"
+    assert decoded.getchannel("A").getextrema() == (0, 0)

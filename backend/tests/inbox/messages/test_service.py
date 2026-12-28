@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from unittest.mock import MagicMock
+
 from google.cloud.firestore_v1 import Client
 
 from kernel.records import Record
@@ -109,3 +111,24 @@ def test_csv_cells_cannot_become_spreadsheet_formulas() -> None:
     assert csv_safe("+1 555") == "'+1 555"
     assert csv_safe("plain text") == "plain text"
     assert csv_safe(0.5) == 0.5
+
+
+def test_audit_entries_never_hold_what_the_visitor_sent() -> None:
+    """audit_log has no expiry, so a copy there would outlive the deleted message."""
+    message = _message(
+        "Visitor Name", subject="Private subject", message="Private text", ip="1.2.3.4"
+    )
+    repo = MagicMock(collection="contact_messages")
+    repo.require.return_value = Record(id="m1", data=message)
+    svc = MessageService(repo=repo)
+
+    svc.delete("m1", ACTOR)
+    svc.mark_read("m1", ACTOR)
+
+    deleted = repo.delete.call_args.kwargs["audit"]
+    updated = repo.update.call_args.kwargs["audit"]
+    allowed = {"read", "replied", "spamScore", "createdAt"}
+    for state in (deleted.before, updated.before, updated.after):
+        assert set(state) <= allowed
+    assert deleted.after is None
+    assert (updated.before["read"], updated.after["read"]) == (False, True)

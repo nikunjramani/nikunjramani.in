@@ -21,7 +21,7 @@ class Social(BaseModel):
 
 class Profile(BaseModel):
     """
-    Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the security rule reads resource.data.visibility, and on a document missing the field that evaluates to null, the read is denied, and the site renders empty with no useful error.
+    Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the API's public read serves only documents whose visibility allows it, so one missing the field would leave the site empty with no useful error.
     """
 
     model_config = ConfigDict(

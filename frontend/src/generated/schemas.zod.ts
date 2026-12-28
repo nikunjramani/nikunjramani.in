@@ -126,7 +126,18 @@ export const EducationSchema = z
     field: z.string().max(150).optional(),
     startYear: z.number().int().gte(1950).lte(2100).optional(),
     endYear: z
-      .union([z.number().int().gte(1950).lte(2100), z.null()])
+      .union([
+        z
+          .number()
+          .int()
+          .gte(1950)
+          .lte(2100)
+          .describe("Leave empty while ongoing — the site shows 'present'."),
+        z
+          .null()
+          .describe("Leave empty while ongoing — the site shows 'present'."),
+      ])
+      .describe("Leave empty while ongoing — the site shows 'present'.")
       .optional(),
     grade: z.string().max(40).optional(),
     location: z.string().max(80).optional(),
@@ -370,6 +381,7 @@ export const PostSchema = z
     tags: z.array(z.string().max(40)).max(10).optional(),
     readingMinutes: z.number().int().gte(1).lte(120).optional(),
     featured: z.boolean().default(false),
+    order: z.number().int().gte(0).default(0),
     visibility: z
       .enum(["public", "unlisted", "draft"])
       .describe(
@@ -546,7 +558,7 @@ export const ProfileSchema = z
   })
   .strict()
   .describe(
-    "Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the security rule reads resource.data.visibility, and on a document missing the field that evaluates to null, the read is denied, and the site renders empty with no useful error.",
+    "Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the API's public read serves only documents whose visibility allows it, so one missing the field would leave the site empty with no useful error.",
   );
 export type ProfileInput = z.infer<typeof ProfileSchema>;
 
@@ -942,9 +954,22 @@ export type ProjectInput = z.infer<typeof ProjectSchema>;
 
 export const SiteConfigSchema = z
   .object({
-    showBlog: z.boolean().default(false),
-    showTestimonials: z.boolean().default(false),
-    maintenanceMode: z.boolean().default(false),
+    showBlog: z
+      .boolean()
+      .describe("Reserved for the blog. No effect yet.")
+      .default(false),
+    showTestimonials: z
+      .boolean()
+      .describe(
+        "Reserved. No effect yet: a project's testimonial always shows on its page.",
+      )
+      .default(false),
+    maintenanceMode: z
+      .boolean()
+      .describe(
+        "Replaces every public page with a short maintenance message. Like every setting here, it applies only while visibility is public.",
+      )
+      .default(false),
     announcement: z
       .object({
         enabled: z.boolean().default(false),
@@ -952,6 +977,9 @@ export const SiteConfigSchema = z
         url: z.string().url().optional(),
       })
       .strict()
+      .describe(
+        "A banner above every public page, shown while enabled and the message is filled in.",
+      )
       .optional(),
     defaultSeo: z
       .object({
@@ -996,7 +1024,7 @@ export const SiteConfigSchema = z
   })
   .strict()
   .describe(
-    "Singleton at site_config/main. Requires `visibility` for the same reason Profile does.",
+    "Singleton at site_config/main. Requires `visibility` for the same reason Profile does; the site uses these settings only while it is `public`, and the defaults otherwise.",
   );
 export type SiteConfigInput = z.infer<typeof SiteConfigSchema>;
 

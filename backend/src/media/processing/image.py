@@ -31,15 +31,17 @@ class ProcessedImage:
 def process_image(raw: bytes) -> ProcessedImage:
     """Decode `raw`, convert to WebP, generate a thumbnail and a blurhash.
 
-    Raises PIL.UnidentifiedImageError on data that isn't a decodable image — a corrupt or
-    non-image upload must not produce a broken asset. ProcessingService logs it and stops;
-    retrying the event couldn't help.
+    Raises on data that can't be decoded or encoded — a corrupt or non-image upload must not
+    produce a broken asset. ProcessingService logs it and stops; retrying the event couldn't
+    help.
     """
     with Image.open(BytesIO(raw)) as opened:
         # Phone cameras store the sensor's orientation in EXIF rather than rotating the
         # pixels; apply it, since the re-encoded WebP carries no EXIF to rotate it later.
         upright = ImageOps.exif_transpose(opened)
-        decoded = upright.convert("RGB") if upright.mode not in ("RGB", "RGBA") else upright.copy()
+        # Transparency isn't only RGBA: palette (P) and greyscale (LA) images carry it too, and
+        # a plain RGB conversion would paint their clear areas black.
+        decoded = upright.convert("RGBA" if upright.has_transparency_data else "RGB")
         width, height = decoded.size
 
         original_webp = _to_webp(decoded)

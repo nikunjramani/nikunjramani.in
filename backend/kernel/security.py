@@ -45,13 +45,17 @@ def verify_token(authorization: str | None) -> dict[str, object]:
     called get_db() yet to create the app as a side effect. Without this, verify_id_token
     raises "the default Firebase app does not exist", indistinguishable from a bad token
     once the broad except below wraps it. See kernel/firebase.py's ensure_app docstring.
+
+    check_revoked: an ID token stays validly signed for up to an hour after its owner loses
+    admin access. The extra lookup is what makes a revocation immediate here, not only in
+    the panel's session cookie (BE-54).
     """
     if not authorization or not authorization.startswith("Bearer "):
         raise AuthError("Missing bearer token.")
     token = authorization.removeprefix("Bearer ").strip()
     try:
         ensure_app()
-        return dict(auth.verify_id_token(token))
+        return dict(auth.verify_id_token(token, check_revoked=True))
     except Exception as exc:  # any verification failure is a 401, whatever the cause
         raise AuthError("Invalid or expired token.") from exc
 

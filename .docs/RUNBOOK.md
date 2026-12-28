@@ -264,8 +264,8 @@ Run). CI deploys it (`.github/actions/cloud-run-deploy`): build `backend/Dockerf
 `deploy-api` target; its non-secret config is `backend/deploy/<project>.yaml`.
 
 **Automatic rollback:** a failed deploy or smoke test sends traffic back to the revision that was
-serving before, inside the action. The `deploy.yml` `rollback` job then redeploys the previous
-commit's rules and site.
+serving before, inside the action. If the API deployed but the site then failed, the `deploy.yml`
+`rollback` job sends API traffic back too, then redeploys the previous commit's rules and site.
 
 **By hand:**
 
@@ -378,7 +378,8 @@ python infra/scripts/set_admin_claim.py you@example.com
 python infra/scripts/set_admin_claim.py someone@example.com --revoke
 ```
 
-The claim lands in the **next** token issued — sign out and back in to pick it up.
+A granted claim lands in the **next** token issued — sign out and back in to pick it up. `--revoke`
+ends the person's existing sessions, so it takes effect at once.
 
 ---
 

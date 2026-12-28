@@ -31,8 +31,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: project.seo?.metaDescription ?? project.summary,
     keywords: project.seo?.keywords,
     alternates: { canonical: `/projects/${slug}` },
-    // Unlisted: reachable by link, kept out of search results.
-    ...(project.visibility === "unlisted" ? { robots: { index: false, follow: true } } : {}),
+    // Unlisted, or marked noIndex: reachable by link, kept out of search results.
+    ...(project.visibility === "unlisted" || project.seo?.noIndex ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: project.seo?.metaTitle ?? project.title,
       description: project.seo?.metaDescription ?? project.summary,

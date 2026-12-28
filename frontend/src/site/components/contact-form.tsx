@@ -126,9 +126,12 @@ export function ContactForm() {
         <input
           id="subject"
           type="text"
+          aria-invalid={errors.subject ? true : undefined}
+          aria-describedby={errors.subject ? "subject-error" : undefined}
           className={field}
           {...register("subject")}
         />
+        {errors.subject ? <p id="subject-error" className="text-xs text-danger">{errors.subject.message}</p> : null}
       </div>
 
       <div className="flex flex-col gap-1.5">

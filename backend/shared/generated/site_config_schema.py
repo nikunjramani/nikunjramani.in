@@ -10,6 +10,10 @@ from .enums import visibility as visibility_1
 
 
 class Announcement(BaseModel):
+    """
+    A banner above every public page, shown while enabled and the message is filled in.
+    """
+
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -20,16 +24,28 @@ class Announcement(BaseModel):
 
 class SiteConfig(BaseModel):
     """
-    Singleton at site_config/main. Requires `visibility` for the same reason Profile does.
+    Singleton at site_config/main. Requires `visibility` for the same reason Profile does; the site uses these settings only while it is `public`, and the defaults otherwise.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
     showBlog: bool | None = False
+    """
+    Reserved for the blog. No effect yet.
+    """
     showTestimonials: bool | None = False
+    """
+    Reserved. No effect yet: a project's testimonial always shows on its page.
+    """
     maintenanceMode: bool | None = False
+    """
+    Replaces every public page with a short maintenance message. Like every setting here, it applies only while visibility is public.
+    """
     announcement: Announcement | None = None
+    """
+    A banner above every public page, shown while enabled and the message is filled in.
+    """
     defaultSeo: seo_schema.Seo | None = None
     visibility: visibility_1.Visibility
     audit: audit_schema.Audit | None = None

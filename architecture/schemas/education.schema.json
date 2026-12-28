@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "education.schema.json",
   "title": "Education",
-  "x-version": "1.0.0",
+  "x-version": "1.0.1",
   "x-firestore": { "collection": "education", "publicRead": true, "indexes": [["visibility", "order"]] },
   "type": "object",
   "properties": {
@@ -10,7 +10,7 @@
     "qualification": { "type": "string", "minLength": 1, "maxLength": 150 },
     "field": { "type": "string", "maxLength": 150 },
     "startYear": { "type": "integer", "minimum": 1950, "maximum": 2100 },
-    "endYear": { "type": ["integer", "null"], "minimum": 1950, "maximum": 2100 },
+    "endYear": { "type": ["integer", "null"], "minimum": 1950, "maximum": 2100, "description": "Leave empty while ongoing — the site shows 'present'." },
     "grade": { "type": "string", "maxLength": 40 },
     "location": { "type": "string", "maxLength": 80 },
     "highlights": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 300 } },

@@ -19,50 +19,26 @@ visitor, nothing more. Every actual mutation is authorised server-side in layer 
 
 ## 1 · Firestore rules
 
-Public gets read on published documents. **Client writes are denied entirely — including yours.**
-Everything mutating goes through the Python API.
+**No client reads or writes Firestore, including yours.** Everything goes through the Python API
+([ADR 0025](../adr/0025-no-client-access-to-firestore.md)).
 
 ```js
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function isPublicCollection(col) {
-      return col in ['profile', 'projects', 'skills', 'experience', 'education',
-                     'certifications', 'posts', 'site_config'];
+    match /{document=**} {
+      allow read, write: if false;
     }
-
-    function isPublished() {
-      return resource.data.visibility == 'public';
-    }
-
-    // Content: world-readable when published, never client-writable
-    match /{col}/{id} {
-      allow read:  if isPublicCollection(col) && isPublished();
-      allow write: if false;          // ← Python API only, no exceptions
-    }
-
-    // contact_messages and audit_log fall through to the default: no access.
-    // They are never readable or writable by any client.
   }
 }
 ```
 
-> ⚠️ Two things that are easy to get wrong here.
->
-> **Match statements have no `where` clause.** The collection wildcard is bound as a variable
-> (`col`) and filtered *inside the condition* — there's no way to restrict the match path itself to
-> a list. Writing `match /{col}/{id} where col in [...]` doesn't compile.
->
-> **A default-deny fallthrough is safer than an explicit deny.** Any collection not named in
-> `isPublicCollection` is inaccessible because nothing grants access to it, not because a rule
-> denies it. That means a new collection is private by default — you have to consciously add it to
-> the list to expose it, rather than remembering to write a deny rule for it.
+> Until 2026-12-28 published documents were readable by any client. Rules can't hide a field, so
+> that exposed what the API strips: a confidential client's name and the `audit` block.
 
-**Every publicly-readable document must carry `visibility`** — including the singletons
-`profile/main` and `site_config/main`. `resource.data.visibility` on a document that lacks the field
-evaluates to `null`, the read is denied, and the site renders empty with no error anywhere useful.
-The schemas make the field required for exactly this reason.
+**Every publicly served document must carry `visibility`**, including the singletons `profile/main`
+and `site_config/main`. The API's public reads filter on it, so a document without it is never
+served and the page renders empty. The schemas make the field required for exactly this reason.
 
 **Why deny writes even for the admin?** Because a client-side write path means the browser holds
 credentials capable of mutating the database, and every XSS bug then becomes a data-integrity bug.
@@ -97,7 +73,7 @@ content type, then the browser PUTs directly to Storage. Large files never pass 
 ```
 Browser ──[Firebase ID token]──▶ FastAPI dependency
                                    │
-                                   ├─ verify_id_token()      ← Admin SDK, checks signature + expiry
+                                   ├─ verify_id_token()      ← Admin SDK, checks signature, expiry + revocation
                                    ├─ claims["admin"] == True ← the actual gate
                                    └─ else 403
 ```

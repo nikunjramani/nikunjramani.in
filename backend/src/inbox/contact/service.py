@@ -24,6 +24,11 @@ from src.inbox.contact.rate_limit import RateLimiter
 from src.inbox.contact.repository import NewMessageRepository
 from src.inbox.contact.spam import score_spam
 
+# The schema's limits (contact-message.schema.json). Both values come from request headers, which
+# can be any length; the visitor can't fix them, so they are cut rather than refused.
+_MAX_IP = 45
+_MAX_USER_AGENT = 500
+
 _RETENTION = timedelta(days=730)  # 2 years — matches the schema's TTL field and the ADR
 
 
@@ -57,6 +62,7 @@ class ContactService:
         if not verify_app_check(app_check_token):
             return
 
+        ip = ip[:_MAX_IP]
         try:
             self._limiter.check(scope="contact_ip", identifier=ip, limit=3, window_seconds=3600)
             self._limiter.check(
@@ -72,7 +78,7 @@ class ContactService:
             subject=subject,
             message=message,
             ip=ip,
-            userAgent=user_agent,
+            userAgent=user_agent[:_MAX_USER_AGENT],
             spamScore=score_spam(message),
             read=False,
             replied=False,

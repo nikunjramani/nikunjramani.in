@@ -272,3 +272,32 @@ backfilled on 2026-10-16 from the code and its history.
   right route because the API serves both forms (BE-43).
 - **Related:** ADR 0023 · BE-43 · supersedes FE-07, FE-27
 - **Since:** 2026-10-21
+
+### FE-29 · A restored draft counts as unsaved changes on its own
+
+- **Where:** `hasUnsavedChanges` in [schema-form.tsx](../../frontend/src/admin/components/schema-form/schema-form.tsx)
+- **Decision:** restoring a draft resets the form to it, and Save is enabled while the form is dirty
+  *or* a restored draft hasn't been saved or discarded.
+- **Why:** the reset makes the draft the form's baseline, so it wasn't "dirty" and couldn't be saved.
+  `keepDefaultValues` looks like the fix, but react-hook-form refills fields missing from the draft
+  with their defaults, which would bring back values the admin had cleared.
+- **Since:** 2026-12-28
+
+### FE-30 · Every select starts on a blank option
+
+- **Where:** `SelectField` in [primitive-fields.tsx](../../frontend/src/admin/components/schema-form/primitive-fields.tsx)
+- **Why:** a browser preselects a `<select>`'s first option. For `visibility` that is `public`, so a
+  new record was published unless the admin noticed. Now a required one must be chosen.
+- **Since:** 2026-12-28
+
+### FE-31 · Site settings are applied in the root layout
+
+- **Where:** [app/(site)/layout.tsx](<../../frontend/src/app/(site)/layout.tsx>), [announcement.tsx](../../frontend/src/site/components/announcement.tsx)
+- **Decision:** the layout reads `site_config` once: maintenance mode replaces the page, the
+  announcement sits above the nav, and `defaultSeo` fills the default metadata. `showBlog` and
+  `showTestimonials` do nothing yet, and their descriptions say so in the admin.
+- **Why:** the admin could save all of these and none had any effect.
+- **Outcome:** one more API read per render. Maintenance mode is a notice, not an access control:
+  Next still runs the page, and the API still answers.
+- **Related:** FE-26
+- **Since:** 2026-12-28

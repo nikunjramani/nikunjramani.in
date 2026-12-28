@@ -12,14 +12,15 @@ paths:
 
 - **Never hand-edit generated output**: `backend/shared/generated/`,
   `frontend/src/generated/`, `infra/rules/firestore.indexes.json`, the generated block of
-  `infra/rules/firestore.rules`, `architecture/docs/ERD.md`. Edit the schema, run `make gen`, and
+  `architecture/docs/ERD.md`. Edit the schema, run `make gen`, and
   commit schema + output together. CI fails on drift.
 - **Default new fields to optional.** A new required field is a major version with a migration
   (`architecture/VERSIONING.md`).
 - **Every schema sets `additionalProperties: false`** — which is why no model has an `id`; the id
   travels beside the data (`Record`, `WithId`).
-- **Every publicly readable document carries `visibility`** — rules deny reads where it's missing.
-- **Firestore behaviour lives in `x-firestore`**: `collection`, `publicRead`, `indexes`
+- **Every publicly readable document carries `visibility`** — the API's public reads filter on it.
+- **Firestore behaviour lives in `x-firestore`**: `collection`, `publicRead` (served by the
+  API's `/public` routes), `indexes`
   (`"field:desc"`, `"tags:contains"`), `ttlField`. Add the index when you add the query.
 - **Add an invalid fixture** under `architecture/examples/invalid/` with any constraint — a schema
   that accepts everything passes every valid example too.

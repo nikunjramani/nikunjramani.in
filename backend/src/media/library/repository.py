@@ -99,7 +99,8 @@ class LibraryRepository:
 
 def _mentions(value: object, urls: set[str]) -> bool:
     if isinstance(value, str):
-        return value in urls
+        # Contained, not equal: Markdown fields embed the URL inside a longer string.
+        return any(url in value for url in urls)
     if isinstance(value, list):
         return any(_mentions(v, urls) for v in value)
     if isinstance(value, dict):

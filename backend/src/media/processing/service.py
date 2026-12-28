@@ -7,7 +7,7 @@ events are at-least-once: a redelivered event finds the asset recorded and stops
 
 from __future__ import annotations
 
-from PIL import UnidentifiedImageError
+from PIL import Image
 
 from kernel.logging import get_logger
 from kernel.timestamps import now_iso
@@ -18,6 +18,11 @@ from src.media.processing.repository import NewAssetRepository
 from src.media.processing.storage import ProcessingStorage
 
 log = get_logger(__name__)
+
+# What Pillow raises for bytes it can't turn into an image: not an image or truncated
+# (OSError, which UnidentifiedImageError subclasses), a corrupt PNG chunk (SyntaxError,
+# ValueError), or a decompression bomb.
+_BAD_IMAGE = (OSError, SyntaxError, ValueError, Image.DecompressionBombError)
 
 
 class ProcessingService:
@@ -40,12 +45,17 @@ class ProcessingService:
             log.info("media already processed", extra={"extra_fields": {"id": asset_id}})
             return None
 
+        # Outside the try: a failed download is worth retrying, unlike a bad image.
+        raw = self._storage.download_bytes(object_name)
         try:
-            processed = process_image(self._storage.download_bytes(object_name))
-        except UnidentifiedImageError:
-            # Not a decodable image: no asset, and nothing to retry — a redelivery would fail
-            # the same way (Eventarc retries any error for up to a day).
-            log.error("upload is not an image", extra={"extra_fields": {"id": asset_id}})
+            processed = process_image(raw)
+        except _BAD_IMAGE as exc:
+            # No asset, and nothing to retry — a redelivery would fail the same way (Eventarc
+            # retries any error for up to a day).
+            log.error(
+                "upload is not a usable image",
+                extra={"extra_fields": {"id": asset_id, "error": repr(exc)}},
+            )
             return None
         self._storage.upload_bytes(
             processed_path(asset_id), processed.original_webp, content_type="image/webp"

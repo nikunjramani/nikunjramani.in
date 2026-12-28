@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from google.cloud.firestore_v1 import Client
 
 from kernel.app import make_app
+from kernel.security import Actor
+from shared.generated import Post
 from src.content.posts.repository import PostRepository
 from src.content.posts.routes import get_posts_service
 from src.content.posts.routes import router as posts_router
@@ -33,3 +35,24 @@ def test_post_id_is_its_slug(db: Client, clean_collection: str) -> None:
         )
     assert response.status_code == 201
     assert response.json()["id"] == "hello-world"
+
+
+def test_posts_are_listed_and_can_be_reordered(db: Client, clean_collection: str) -> None:
+    """Listing sorts by `order`, and Firestore drops documents without the field — so while
+    the Post schema had no `order`, every post was invisible and reordering failed."""
+
+    class ScratchRepo(PostRepository):
+        collection = clean_collection
+
+    svc = PostService(ScratchRepo(db))
+    actor = Actor(uid="admin-1")
+    for slug in ("first", "second"):
+        svc.create(
+            Post.model_validate({"slug": slug, "title": slug, "visibility": "public"}),
+            actor,
+            doc_id=slug,
+        )
+    assert {r.id for r in svc.list_records()} == {"first", "second"}
+
+    svc.reorder(["second", "first"], actor)
+    assert [r.id for r in svc.list_records()] == ["second", "first"]

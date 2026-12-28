@@ -44,10 +44,16 @@ def main() -> int:
         claims["admin"] = True
 
     auth.set_custom_user_claims(user.uid, claims)
+    if args.revoke:
+        # Tokens already issued still carry the claim; the API refuses them once revoked.
+        auth.revoke_refresh_tokens(user.uid)
 
     verb = "revoked from" if args.revoke else "granted to"
     print(f"✓ admin claim {verb} {args.email} (uid {user.uid})")
-    print("  The claim lands in the NEXT token issued — sign out and back in to pick it up.")
+    if args.revoke:
+        print("  Existing sessions are revoked — access ends now.")
+    else:
+        print("  The claim lands in the NEXT token issued — sign out and back in to pick it up.")
     return 0
 
 

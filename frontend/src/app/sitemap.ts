@@ -7,9 +7,9 @@ import { getAllProjects } from "@/lib/data/projects";
 import { SITE_URL } from "@/lib/site";
 
 // Built from the same public project list as every other page (lib/data → the API's
-// /public read, ADR 0022), so unlisted and draft projects never appear.
+// /public read, ADR 0022), so unlisted and draft projects never appear; noIndex ones are dropped here.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const projects = await getAllProjects();
+  const projects = (await getAllProjects()).filter((project) => !project.seo?.noIndex);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: SITE_URL, changeFrequency: "monthly", priority: 1 },
