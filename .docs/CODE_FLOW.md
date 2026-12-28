@@ -73,7 +73,7 @@ Three rules shape every flow below:
 | [backend/tests/](../backend/tests/) | all backend tests |
 | [infra/terraform/envs/{prod,staging}/](../infra/terraform/envs/) | one Terraform root per project |
 | [infra/terraform/modules/](../infra/terraform/modules/) | project, iam, firestore, storage, secrets, api (triggers + scheduler), app-hosting, app-check, monitoring |
-| [infra/rules/](../infra/rules/) | Firestore rules + indexes (partly generated); emulator-only storage rules |
+| [infra/rules/](../infra/rules/) | Firestore rules (deny all clients, ADR 0025) + generated indexes; emulator-only storage rules |
 | [.github/workflows/](../.github/workflows/) · [.github/actions/](../.github/actions/) | `pr.yml`, `deploy.yml` · composite actions |
 
 ---
@@ -113,7 +113,10 @@ HTML with the real content (SEO: view-source shows it) + JSON-LD (site/component
 - **Filters** on `/projects` live in the URL (`?kind=&tech=&status=`) —
   [site/components/project-filters.tsx](../frontend/src/site/components/project-filters.tsx) is the
   only client piece.
-- **`unlisted`** projects render at their URL (with `noindex`) but `getAllProjects()` never returns
+- **Site settings** (`getSiteConfig()`) are applied in
+  [app/(site)/layout.tsx](<../frontend/src/app/(site)/layout.tsx>): maintenance mode, announcement
+  banner, default SEO (FE-31).
+- **`unlisted`** projects render at their URL (with `noindex`, as does any with `seo.noIndex`) but `getAllProjects()` never returns
   them, so they're absent from lists and [sitemap.ts](../frontend/src/app/sitemap.ts).
 - **Security headers** (HSTS, nosniff, frame DENY, …) come from
   [next.config.ts](../frontend/next.config.ts) `headers()`; staging adds `X-Robots-Tag: noindex`
@@ -260,7 +263,7 @@ documents and messages expire through Firestore TTL policies on `expiresAt`.
            service.handle_upload:
              path doesn't match UPLOAD_PATTERN → ignore (its own outputs never re-trigger it)
              media_assets/<id> already exists  → ignore (events are at-least-once)
-             image.process_image: EXIF-rotate → RGB → WebP q82 + 400px thumbnail + blurhash 4×3
+             image.process_image: EXIF-rotate → RGB(A) → WebP q82 + 400px thumbnail + blurhash 4×3
              upload  public/media/<id>/processed.webp, public/media/<id>/thumbnail.webp
              create  media_assets/<id> {url, thumbnailUrl, width, height, blurhash, …}
 4 · USE    admin picks the asset in a schema form's media field; public pages render the WebP with
@@ -335,7 +338,6 @@ architecture/api-routes.json
         ├─ gen-frontend.mjs       → frontend/src/generated/types.ts, schemas.zod.ts,
         │                           admin-schemas.ts (drives <SchemaForm>), api-routes.ts (route names)
         ├─ gen-indexes.py         → infra/rules/firestore.indexes.json (composite indexes + TTL overrides)
-        ├─ gen-rules.py           → infra/rules/firestore.rules (the generated public-read block)
         └─ gen-docs.py            → architecture/docs/ERD.md
 make validate → validate.py: every schema compiles; examples/valid pass; examples/invalid fail
 CI (schema-check action): validate + gen, then `git diff --exit-code` — any drift fails the PR
@@ -389,8 +391,8 @@ PULL REQUEST  .github/workflows/pr.yml
                                                                     (fmt, plan as github-plan, plan posted on the PR)
   checks   ← the one required status: every job succeeded or was skipped
   preview  (same-repo PRs, after checks, only touched targets)
-             api → actions/cloud-run-deploy project=staging: build + push the image, make deploy-api,
-                   smoke /api/v1/ops/health, traffic back to the previous revision on failure
+             api → actions/cloud-run-deploy project=staging: build + push the image, make deploy-api
+                   (then traffic to the latest revision), smoke /api/v1/ops/health, traffic back to the previous revision on failure
              rules / apphosting → actions/firebase-deploy project=staging · retried 3× · smoke test
            → Lighthouse (report only) → sticky PR comment with the staging URL
 
@@ -398,8 +400,9 @@ MERGE TO MAIN  .github/workflows/deploy.yml   (only if vars.PROD_DEPLOY_ENABLED 
   changes  (same filters, diffed against the previous main)
   deploy   environment=production, touched targets only: actions/cloud-run-deploy (api) →
            actions/firebase-deploy (rules, apphosting) → smoke test /  and /api/v1/ops/health
-  rollback if deploy failed: check out the previous commit, redeploy its rules + site with the
-           current action (the API's rollback already happened in cloud-run-deploy)
+  rollback if deploy failed: actions/cloud-run-rollback sends API traffic to the revision that
+           served before (if this run deployed the API), then check out the previous commit and
+           redeploy its rules + site with the current action
   terraform if infra/terraform changed (or manual infra_only):
            staging-infra apply → production-infra apply (waits for the owner's approval)
 ```

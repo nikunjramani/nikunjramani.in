@@ -3,7 +3,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from PIL import UnidentifiedImageError
+import pytest
+from PIL import Image, UnidentifiedImageError
 
 from src.media.processing.service import ProcessingService
 
@@ -50,13 +51,23 @@ def test_redelivered_event_does_not_duplicate_the_asset() -> None:
     repo.create.assert_not_called()
 
 
-def test_a_file_that_is_not_an_image_is_logged_and_skipped_not_retried() -> None:
+@pytest.mark.parametrize(
+    "error",
+    [
+        UnidentifiedImageError("not an image"),
+        OSError("image file is truncated"),
+        SyntaxError("broken PNG file"),
+        Image.DecompressionBombError("too many pixels"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+def test_a_bad_image_is_logged_and_skipped_not_retried(error: Exception) -> None:
     storage = MagicMock()
     repo = MagicMock()
     repo.exists.return_value = False
     with patch(
         "src.media.processing.service.process_image",
-        side_effect=UnidentifiedImageError("not an image"),
+        side_effect=error,
     ):
         result = ProcessingService(repo=repo, storage=storage).handle_upload(
             f"uploads/media/{ASSET_ID}/original.jpg", uploaded_by=None
@@ -64,3 +75,14 @@ def test_a_file_that_is_not_an_image_is_logged_and_skipped_not_retried() -> None
     assert result is None
     storage.upload_bytes.assert_not_called()
     repo.create.assert_not_called()
+
+
+def test_a_failed_download_is_raised_so_the_event_is_retried() -> None:
+    storage = MagicMock()
+    storage.download_bytes.side_effect = OSError("connection reset")
+    repo = MagicMock()
+    repo.exists.return_value = False
+    with pytest.raises(OSError, match="connection reset"):
+        ProcessingService(repo=repo, storage=storage).handle_upload(
+            f"uploads/media/{ASSET_ID}/original.jpg", uploaded_by=None
+        )

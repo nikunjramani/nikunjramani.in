@@ -139,6 +139,9 @@ export interface Education {
   qualification: string;
   field?: string;
   startYear?: number;
+  /**
+   * Leave empty while ongoing — the site shows 'present'.
+   */
   endYear?: number | null;
   grade?: string;
   location?: string;
@@ -242,6 +245,7 @@ export interface Post {
   tags?: string[];
   readingMinutes?: number;
   featured?: boolean;
+  order?: number;
   visibility: Visibility;
   seo?: Seo;
   audit?: Audit;
@@ -263,7 +267,7 @@ export interface Seo {
   noIndex?: boolean;
 }
 /**
- * Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the security rule reads resource.data.visibility, and on a document missing the field that evaluates to null, the read is denied, and the site renders empty with no useful error.
+ * Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the API's public read serves only documents whose visibility allows it, so one missing the field would leave the site empty with no useful error.
  */
 export interface Profile {
   name: string;
@@ -470,12 +474,24 @@ export interface Link {
   primary?: boolean;
 }
 /**
- * Singleton at site_config/main. Requires `visibility` for the same reason Profile does.
+ * Singleton at site_config/main. Requires `visibility` for the same reason Profile does; the site uses these settings only while it is `public`, and the defaults otherwise.
  */
 export interface SiteConfig {
+  /**
+   * Reserved for the blog. No effect yet.
+   */
   showBlog?: boolean;
+  /**
+   * Reserved. No effect yet: a project's testimonial always shows on its page.
+   */
   showTestimonials?: boolean;
+  /**
+   * Replaces every public page with a short maintenance message. Like every setting here, it applies only while visibility is public.
+   */
   maintenanceMode?: boolean;
+  /**
+   * A banner above every public page, shown while enabled and the message is filled in.
+   */
   announcement?: {
     enabled?: boolean;
     message?: string;

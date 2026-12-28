@@ -34,9 +34,8 @@ Decisions: `.docs/decisions/infra.md`; layout and what Terraform can't do:
 
 ## Firestore rules
 
-- The public-read block of `infra/rules/firestore.rules` is **generated** from the schemas
-  (`architecture/codegen/gen-rules.py`); hand-edit only outside the generated markers.
-- Clients write nothing, admin included; any collection not listed is denied by fallthrough.
+- **Clients have no access at all**, reads included, admin included (ADR 0025). Never add an
+  `allow`: rules can't hide a field, so a client read bypasses what the API strips.
 - `infra/rules/tests/` (`npm test` there) checks the rules against the emulator. **CI doesn't run
   it** — run it locally after any rules change.
 - **`infra/rules/storage.rules` is emulator-only.** The media bucket is plain GCS behind IAM, not a

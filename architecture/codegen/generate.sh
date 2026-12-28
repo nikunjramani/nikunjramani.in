@@ -59,9 +59,8 @@ cd "$ROOT/architecture/codegen"
 [ -d node_modules ] || npm install --silent
 node gen-frontend.mjs
 
-# ── Firestore indexes + rules ───────────────────────────────────────
+# ── Firestore indexes + ERD ─────────────────────────────────────────
 python3 "$ROOT/architecture/codegen/gen-indexes.py"
-python3 "$ROOT/architecture/codegen/gen-rules.py"
 python3 "$ROOT/architecture/codegen/gen-docs.py"
 
 echo "✓ done"

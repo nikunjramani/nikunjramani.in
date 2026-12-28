@@ -17,6 +17,11 @@ from src.content.projects.repository import ProjectRepository
 # unreachable at GET /{doc_id}.
 RESERVED_SLUGS = frozenset({"public", "reorder"})
 
+# The schema's limits (project.schema.json); a copy's longer slug and title must still fit.
+_MAX_SLUG = 80
+_MAX_TITLE = 100
+_COPY_TITLE = " (copy)"
+
 
 class ProjectService(CrudService[Project]):
     # `unlisted` is shareable by link but never listed (list_public filters to `public`).
@@ -48,7 +53,7 @@ class ProjectService(CrudService[Project]):
         new_slug = self._unique_copy_slug(original.data.slug)
         data = original.data.model_dump(mode="json", exclude_none=True)
         data["slug"] = new_slug
-        data["title"] = f"{original.data.title} (copy)"
+        data["title"] = original.data.title[: _MAX_TITLE - len(_COPY_TITLE)] + _COPY_TITLE
         data["visibility"] = "draft"
         data["featured"] = False
         data["pinned"] = False
@@ -58,9 +63,14 @@ class ProjectService(CrudService[Project]):
         return self.create(copy, actor, doc_id=new_slug)
 
     def _unique_copy_slug(self, base_slug: str) -> str:
-        candidate = f"{base_slug}-copy"
+        candidate = _with_suffix(base_slug, "-copy")
         n = 2
         while self.repo.exists(candidate):
-            candidate = f"{base_slug}-copy-{n}"
+            candidate = _with_suffix(base_slug, f"-copy-{n}")
             n += 1
         return candidate
+
+
+def _with_suffix(slug: str, suffix: str) -> str:
+    # rstrip: a cut landing on a hyphen would leave "--", which the slug pattern refuses.
+    return slug[: _MAX_SLUG - len(suffix)].rstrip("-") + suffix

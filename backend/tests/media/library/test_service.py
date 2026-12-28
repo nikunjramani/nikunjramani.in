@@ -12,7 +12,7 @@ from kernel.errors import ConflictError
 from kernel.security import Actor
 from kernel.timestamps import now_iso, to_firestore
 from shared.generated import MediaAsset
-from src.media.library.repository import LibraryRepository
+from src.media.library.repository import LibraryRepository, _mentions
 from src.media.library.service import LibraryService
 
 ACTOR = Actor(uid="admin-1", email="admin@example.com")
@@ -117,3 +117,9 @@ def test_delete_refuses_an_asset_still_in_use_unless_forced(
 
     svc.delete("a1", ACTOR, force=True)
     assert svc.repo.get("a1") is None
+
+
+def test_a_url_inside_markdown_counts_as_a_mention() -> None:
+    urls = {"https://x/processed.webp"}
+    assert _mentions({"bio": "Hi ![me](https://x/processed.webp) there"}, urls)
+    assert not _mentions({"bio": "Hi ![me](https://y/other.webp) there"}, urls)

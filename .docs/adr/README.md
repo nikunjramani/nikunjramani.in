@@ -36,6 +36,7 @@ reader would reasonably ask "why on earth is it like this?", belongs here.
 | [0022](./0022-backend-owns-all-data-access.md) | The Python API owns every read and write; the frontend never touches Firestore | ✅ Accepted | 2026-10-20 |
 | [0023](./0023-backend-as-one-cloud-run-service.md) | Run the backend as one FastAPI service on Cloud Run, keeping its domains and subdomains | ✅ Accepted | 2026-10-21 |
 | [0024](./0024-a-domain-may-own-one-shared-contract.md) | Let a domain own one shared contract module its subdomains import | ✅ Accepted | 2026-10-21 |
+| [0025](./0025-no-client-access-to-firestore.md) | Deny clients all access to Firestore, reads included | ✅ Accepted | 2026-12-28 |
 
 **Status:** 🟡 Proposed · ✅ Accepted · ⛔ Rejected · 🔄 Superseded · ⚠️ Deprecated
 

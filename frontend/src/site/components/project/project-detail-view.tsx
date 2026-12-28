@@ -3,6 +3,7 @@ import Image from "next/image";
 import { GalleryLightbox } from "@/site/components/project/gallery-lightbox";
 import { OutcomeMetrics } from "@/site/components/project/outcome-metrics";
 import { LinkIcon, linkTypeLabel } from "@/site/components/project/link-icon";
+import { Markdown } from "@/site/components/markdown";
 import { SpecSection, SpecTable } from "@/site/components/spec";
 import { buttonPrimary, buttonSecondary, chip, chipPrimary } from "@/site/components/styles";
 import { blurhashToDataURL } from "@/lib/blurhash";
@@ -24,6 +25,9 @@ const KIND_LABEL: Record<string, string> = {
   freelance: "Freelance",
   experiment: "Experiment",
 };
+
+/** Markdown prose. Single newlines still break the line, as they did when this was plain text. */
+const prose = "max-w-[68ch] [&_p]:whitespace-pre-line";
 
 /** Square markers, signal-coloured — the site's bullet (.docs/DESIGN.md). */
 const bulletList = "flex list-[square] flex-col gap-2 pl-5 marker:text-accent";
@@ -119,19 +123,25 @@ export function ProjectDetailView({ project }: { project: Project }) {
 
       {content?.overview ? (
         <SpecSection title="Overview">
-          <p className="max-w-[68ch] whitespace-pre-wrap text-lg text-pretty">{content.overview}</p>
+          <div className={`${prose} text-lg`}>
+            <Markdown>{content.overview}</Markdown>
+          </div>
         </SpecSection>
       ) : null}
 
       {content?.problem ? (
         <SpecSection title="Problem">
-          <p className="max-w-[68ch] whitespace-pre-wrap text-pretty">{content.problem}</p>
+          <div className={prose}>
+            <Markdown>{content.problem}</Markdown>
+          </div>
         </SpecSection>
       ) : null}
 
       {content?.approach ? (
         <SpecSection title="Approach">
-          <p className="max-w-[68ch] whitespace-pre-wrap text-pretty">{content.approach}</p>
+          <div className={prose}>
+            <Markdown>{content.approach}</Markdown>
+          </div>
         </SpecSection>
       ) : null}
 
@@ -147,7 +157,9 @@ export function ProjectDetailView({ project }: { project: Project }) {
       content?.architecture?.components?.length ? (
         <SpecSection title="Architecture">
           {content.architecture?.description ? (
-            <p className="mb-8 max-w-[68ch] whitespace-pre-wrap text-pretty">{content.architecture.description}</p>
+            <div className={`${prose} mb-8`}>
+              <Markdown>{content.architecture.description}</Markdown>
+            </div>
           ) : null}
           {content.architecture?.diagram ? (
             <div className="relative mb-8 aspect-video w-full overflow-hidden rounded-(--radius) border border-border bg-surface">

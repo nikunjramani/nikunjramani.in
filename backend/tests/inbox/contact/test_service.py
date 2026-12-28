@@ -89,3 +89,15 @@ def test_spammy_message_is_persisted_but_flagged_not_blocked(
     repo.create.assert_called_once()
     entry = repo.create.call_args.args[0]
     assert entry.spamScore > 0.5  # flagged
+
+
+def test_overlong_request_headers_are_cut_not_fatal(
+    service_with_fakes: tuple[ContactService, MagicMock, MagicMock],
+) -> None:
+    svc, repo, limiter = service_with_fakes
+    with patch("src.inbox.contact.service.verify_app_check", return_value=True):
+        _submit(svc, user_agent="u" * 5000, ip="1" * 300)
+    entry = repo.create.call_args.args[0]
+    assert len(entry.userAgent) == 500
+    assert len(entry.ip) == 45
+    assert limiter.check.call_args_list[0].kwargs["identifier"] == entry.ip

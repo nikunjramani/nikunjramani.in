@@ -6,6 +6,9 @@ first within each section, with the date.
 
 ## Process
 
+- **2026-12-28 · The old path stayed open after the new one replaced it.** ADR 0022 moved reads behind
+  the API, which strips confidential fields, but the Firestore rule that let browsers read the raw
+  documents stayed. → When a layer takes over access, close the way it replaced in the same PR.
 - **2026-10-20 · A data rule enforced only in the UI.** "Don't delete an image a page still uses"
   lived in a Next.js route the admin UI called first; the API's delete never checked it. →
   Rules that protect data are enforced in the API service, for every caller; the UI only
@@ -41,6 +44,12 @@ first within each section, with the date.
 
 ## Infrastructure and deploys
 
+- **2026-12-28 · A Cloud Run rollback pins traffic, and `gcloud run deploy` doesn't unpin it.** Every
+  later deploy would have gone green while serving nothing. → `deploy-api` ends with
+  `update-traffic --to-latest`; "previous" means the revision with traffic, not the latest.
+- **2026-12-28 · The wrong emulator variable fails silently.** `FIREBASE_STORAGE_EMULATOR_HOST` means
+  nothing to the Python storage client, so local storage calls were aimed at the real bucket. → It reads
+  `STORAGE_EMULATOR_HOST`, with the scheme. Check that a client points at the emulator before use.
 - **2026-10-21 · Asked the owner for grants Terraform would have made itself.** Phase 9's
   prerequisites had the owner grant the apply identity roles for resource types that didn't
   exist yet; Terraform grants those in the same apply (the module depends on `module.iam`). Only

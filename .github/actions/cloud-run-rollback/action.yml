@@ -1,0 +1,35 @@
+name: cloud-run-rollback
+description: >
+  Sends the `api` service's traffic back to a revision. deploy.yml's rollback job uses it when
+  the API deployed but something after it failed, so the site and the API go back together.
+
+inputs:
+  project:
+    description: ".firebaserc alias — staging | default"
+    required: true
+  revision:
+    description: "The revision to serve (cloud-run-deploy's previous-revision output)"
+    required: true
+  workload_identity_provider:
+    required: true
+  service_account:
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ inputs.workload_identity_provider }}
+        service_account: ${{ inputs.service_account }}
+    - uses: google-github-actions/setup-gcloud@v3
+    - name: Send traffic back
+      shell: bash
+      env:
+        ALIAS: ${{ inputs.project }}
+        REVISION: ${{ inputs.revision }}
+      run: |
+        project=$(jq -er --arg a "$ALIAS" '.projects[$a]' .firebaserc)
+        region=$(sed -n 's/^REGION *:= *//p' Makefile)
+        gcloud run services update-traffic api --project "$project" --region "$region" \
+          --to-revisions "$REVISION=100" --quiet

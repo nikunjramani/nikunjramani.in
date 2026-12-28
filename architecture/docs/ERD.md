@@ -13,7 +13,7 @@
 | `education` | **Education** | ✅ | `institution`, `qualification`, `visibility` | 1 |
 | `experience` | **Experience** | ✅ | `company`, `role`, `startDate`, `current`, `visibility` | 2 |
 | `media_assets` | **MediaAsset** | ❌ | `url`, `path`, `uploadedAt` | 1 |
-| `posts` | **Post** | ✅ | `slug`, `title`, `visibility` | 2 |
+| `posts` | **Post** | ✅ | `slug`, `title`, `visibility` | 3 |
 | `profile` | **Profile** | ✅ | `name`, `headline`, `visibility` | 0 |
 | `projects` | **Project** | ✅ | `slug`, `title`, `summary`, `kind`, `status`, `visibility` | 3 |
 | `site_config` | **SiteConfig** | ✅ | `visibility` | 0 |
@@ -144,13 +144,14 @@ _Blog post. Schema exists from Phase 1 so the shape is settled; the UI ships in 
 | `tags` | string[] | no |
 | `readingMinutes` | integer | no |
 | `featured` | boolean | no |
+| `order` | integer | no |
 | `visibility` | visibility | **yes** |
 | `seo` | seo | no |
 | `audit` | audit | no |
 
 ## Profile
 
-_Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the security rule reads resource.data.visibility, and on a document missing the field that evaluates to null, the read is denied, and the site renders empty with no useful error._
+_Singleton at profile/main. Note `visibility` is required even though drafting a profile is not a thing you would want: the API's public read serves only documents whose visibility allows it, so one missing the field would leave the site empty with no useful error._
 
 | Field | Type | Required |
 |---|---|---|
@@ -205,7 +206,7 @@ _A portfolio project. Six required fields; everything else optional and rendered
 
 ## SiteConfig
 
-_Singleton at site_config/main. Requires `visibility` for the same reason Profile does._
+_Singleton at site_config/main. Requires `visibility` for the same reason Profile does; the site uses these settings only while it is `public`, and the defaults otherwise._
 
 | Field | Type | Required |
 |---|---|---|

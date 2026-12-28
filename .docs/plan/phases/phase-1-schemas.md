@@ -83,6 +83,9 @@ Each carries `x-firestore` metadata:
 
 ### 1.6 · Derived artefacts
 
+> The rules generator below was removed on 2026-12-28: clients can no longer read Firestore at all
+> ([ADR 0025](../../adr/0025-no-client-access-to-firestore.md)).
+
 - [x] Script generating required-field assertions into `firestore.rules` —
       `architecture/codegen/gen-rules.py`, wired into `make gen`. Replaces a marked
       block between `BEGIN/END GENERATED` comments in `infra/rules/firestore.rules`

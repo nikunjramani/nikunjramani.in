@@ -22,6 +22,9 @@ class Education(BaseModel):
     field: constr(max_length=150) | None = None
     startYear: conint(ge=1950, le=2100) | None = None
     endYear: conint(ge=1950, le=2100) | None = None
+    """
+    Leave empty while ongoing — the site shows 'present'.
+    """
     grade: constr(max_length=40) | None = None
     location: constr(max_length=80) | None = None
     highlights: list[Highlight] | None = Field(default=None, max_length=6)

@@ -131,3 +131,23 @@ operations: [RUNBOOK](../RUNBOOK.md#cicd-and-staging). Entries CI-01…CI-15 wer
   after its first deploy — in a fresh project the API must deploy before the first full apply.
 - **Related:** ADR 0023 · BE-45 · IN-16 · supersedes CI-03 (target names) and CI-11 (reason)
 - **Since:** 2026-10-21
+
+### CI-17 · A failed site deploy takes the API back with it
+
+- **Where:** `previous-revision` output of [actions/cloud-run-deploy](../../.github/actions/cloud-run-deploy/action.yml), [actions/cloud-run-rollback](../../.github/actions/cloud-run-rollback/action.yml), `rollback` job in deploy.yml
+- **Decision:** the deploy job outputs the revision that served before it. If the job fails, the
+  rollback job sends API traffic back there before redeploying the previous site.
+- **Why:** `cloud-run-deploy` undoes only its own failure. When the API succeeded and the site then
+  failed, the old site was left calling the new API.
+- **Related:** CI-10 · CI-16
+- **Since:** 2026-12-28
+
+### CI-18 · Every API deploy sends traffic to the latest revision
+
+- **Where:** `deploy-api` in the [Makefile](../../Makefile); "Remember the serving revision" in cloud-run-deploy
+- **Decision:** `gcloud run deploy` is followed by `update-traffic --to-latest`, and "previous" is
+  the revision carrying traffic, not the latest ready one.
+- **Why:** a rollback pins traffic to a revision, and `gcloud run deploy` doesn't unpin it. After one
+  rollback, later deploys would have gone green while serving nothing.
+- **Related:** CI-16
+- **Since:** 2026-12-28

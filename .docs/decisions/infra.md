@@ -99,7 +99,7 @@ Flow: [CODE_FLOW §11](../CODE_FLOW.md#11--infrastructure). Entries IN-01…IN-1
   public keys). The site key is public by design.
 - **Related:** ADR 0020
 
-### IN-13 · Firestore rules deny every client write and default-deny unknown collections
+### ~~IN-13~~ Superseded by [IN-17](#in-17--firestore-rules-deny-every-client-reads-included) · Firestore rules deny every client write and default-deny unknown collections
 
 - **Where:** [infra/rules/firestore.rules](../../infra/rules/firestore.rules) (public-read block generated, SC-03)
 - **Decision:** public read only for listed collections where `visibility == "public"`; `allow write: if false` everywhere.
@@ -144,3 +144,12 @@ Flow: [CODE_FLOW §11](../CODE_FLOW.md#11--infrastructure). Entries IN-01…IN-1
   thing CI creates on first deploy (the registry), and code still deploys before Terraform.
 - **Related:** ADR 0023 · CI-16 · BE-45 · supersedes IN-05, IN-06
 - **Since:** 2026-10-21
+
+### IN-17 · Firestore rules deny every client, reads included
+
+- **Where:** [infra/rules/firestore.rules](../../infra/rules/firestore.rules), [rules.test.mjs](../../infra/rules/tests/rules.test.mjs)
+- **Decision:** one static rule, `allow read, write: if false`, for every document.
+- **Why:** rules can't hide a field, so the old public read exposed confidential client names and
+  `audit` that the API strips. No client has read Firestore since ADR 0022.
+- **Related:** ADR 0025 · SC-08 · supersedes IN-13
+- **Since:** 2026-12-28

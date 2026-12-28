@@ -89,11 +89,14 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      previous_api_revision: ${{ steps.api.outputs.previous-revision }}
     steps:
       - uses: actions/checkout@v7
       # The API first: the site deployed next calls it. A failed API smoke test puts traffic
       # back on the previous revision inside the action itself.
       - uses: ./.github/actions/cloud-run-deploy
+        id: api
         if: needs.changes.outputs.api == 'true'
         with:
           project: default
@@ -109,8 +112,10 @@ jobs:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SA }}
 
-  # A failed deploy or smoke test redeploys the previous commit's rules and site. The API needs
-  # nothing here: cloud-run-deploy already moved its traffic back to the previous revision.
+  # A failed deploy or smoke test puts everything back: the API's traffic to the revision that
+  # served before, then the previous commit's rules and site. cloud-run-deploy undoes only its
+  # own failure; when the site fails after it, the API is rolled back here. The output is
+  # empty when this run didn't deploy the API.
   # Terraform isn't rolled back — infra changes are reviewed in the approval step and are
   # rarely what breaks a deploy.
   rollback:
@@ -135,6 +140,13 @@ jobs:
         with:
           path: .ci
           sparse-checkout: .github/actions
+      - uses: ./.ci/.github/actions/cloud-run-rollback
+        if: needs.deploy.outputs.previous_api_revision != ''
+        with:
+          project: default
+          revision: ${{ needs.deploy.outputs.previous_api_revision }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
       - uses: ./.ci/.github/actions/firebase-deploy
         with:
           project: default

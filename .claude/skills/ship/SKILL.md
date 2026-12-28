@@ -35,7 +35,7 @@ Production deploys are **CI's job**: merge to `main` → `deploy.yml`. Full flow
 
 | Broken | Fix |
 |---|---|
-| A deploy (automatic) | the API: `cloud-run-deploy` puts traffic back on the previous revision; rules and site: `deploy.yml`'s `rollback` job redeploys the previous commit |
+| A deploy (automatic) | the API: `cloud-run-deploy` puts traffic back on the previous revision, or `deploy.yml`'s `rollback` job does if the site failed after it; rules and site: that job redeploys the previous commit |
 | The API, by hand | `gcloud run services update-traffic api --region asia-south1 --to-revisions <previous>=100` (revisions: `gcloud run revisions list --service api`) |
 | Frontend | App Hosting console → previous release |
 | Rules | revert PR → merge (CI redeploys rules) |

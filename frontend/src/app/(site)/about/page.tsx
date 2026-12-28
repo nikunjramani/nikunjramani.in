@@ -11,18 +11,13 @@ import { getProfile } from "@/lib/data/profile";
 import { getSkills } from "@/lib/data/skills";
 import { getEducations } from "@/lib/data/education";
 import { getCertifications } from "@/lib/data/certifications";
+import { yearRange } from "@/site/lib/year-range";
 
 export const metadata: Metadata = {
   title: "About",
   description: "Background, skills, and how I got here.",
   alternates: { canonical: "/about" },
 };
-
-function years(start?: number, end?: number | null) {
-  if (!start) return null;
-  if (end) return `${start}–${end}`;
-  return end === null ? `${start}–present` : `${start}`;
-}
 
 export default async function AboutPage() {
   const [profile, skills, educations, certifications] = await Promise.all([
@@ -113,9 +108,9 @@ export default async function AboutPage() {
                     </ul>
                   ) : null}
                 </div>
-                {years(edu.startYear, edu.endYear) ? (
+                {yearRange(edu.startYear, edu.endYear) ? (
                   <p className="font-mono text-xs text-muted-foreground sm:pt-1 sm:text-right">
-                    {years(edu.startYear, edu.endYear)}
+                    {yearRange(edu.startYear, edu.endYear)}
                   </p>
                 ) : null}
               </li>

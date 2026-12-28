@@ -186,7 +186,9 @@ export function SelectField({ name, field }: { name: string; field: ResolvedFiel
   return (
     <FieldShell name={name} field={field}>
       <select id={name} className={inputClass} {...register(name, { setValueAs: emptyToUndefined })}>
-        {!field.required ? <option value="">—</option> : null}
+        {/* Always a blank first option: without one the browser preselects the first real
+            value, and a new record silently became `public`. */}
+        <option value="">{field.required ? "Choose…" : "—"}</option>
         {options.map((opt) => (
           <option key={opt} value={opt}>
             {opt}

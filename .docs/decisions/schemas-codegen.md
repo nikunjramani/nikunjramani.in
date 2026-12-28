@@ -7,7 +7,7 @@ Entries SC-01…SC-07 were backfilled on 2026-10-16.
 
 - **Where:** [architecture/schemas/](../../architecture/schemas/), [codegen/generate.sh](../../architecture/codegen/generate.sh) (`make gen`)
 - **Decision:** Pydantic models, TS types, Zod validators, admin form schemas, Firestore indexes,
-  the public-read rules block and the ERD are all generated and committed; CI regenerates and fails
+  and the ERD are all generated and committed; CI regenerates and fails
   on any diff.
 - **Why:** two hand-maintained model sets (Python and TS) drift silently; a schema read by both can't.
 - **Related:** ADR 0006
@@ -20,7 +20,7 @@ Entries SC-01…SC-07 were backfilled on 2026-10-16.
 ### SC-03 · Firestore behaviour is declared in the schema (`x-firestore`)
 
 - **Where:** each schema's `x-firestore`: `collection`, `publicRead`, `indexes`, `ttlField`;
-  [gen-indexes.py](../../architecture/codegen/gen-indexes.py), [gen-rules.py](../../architecture/codegen/gen-rules.py)
+  [gen-indexes.py](../../architecture/codegen/gen-indexes.py) (`publicRead`: see SC-08)
 - **Why:** the query, its index, its TTL and whether the public may read it belong next to the shape
   they describe. A collection without a schema that still needs a TTL (`_rate_limits`) is listed in
   `gen-indexes.py` itself.
@@ -49,5 +49,21 @@ Entries SC-01…SC-07 were backfilled on 2026-10-16.
 
 ### SC-07 · Every publicly readable document carries `visibility`, required by the schema
 
-- **Why:** the rules read `resource.data.visibility`; a document without it is denied and the page
+- **Why:** the API's public reads filter on `visibility`; a document without it is never served and the page
   renders empty with no useful error — including the singletons `profile/main` and `site_config/main`.
+
+### SC-08 · `publicRead` means "served by the API's `/public` routes"
+
+- **Where:** `x-firestore.publicRead`; read by [gen-frontend.mjs](../../architecture/codegen/gen-frontend.mjs), [gen-docs.py](../../architecture/codegen/gen-docs.py) and `tests/test_domain_registry.py`
+- **Decision:** the flag no longer produces Firestore rules; `gen-rules.py` is gone.
+- **Why:** clients can't read Firestore at all (ADR 0025). The flag still marks content collections:
+  those with an admin form, and those the media library scans.
+- **Related:** ADR 0025 · IN-17 · amends SC-01, SC-03
+- **Since:** 2026-12-28
+
+### SC-09 · Every listed collection has `order`
+
+- **Where:** [post.schema.json](../../architecture/schemas/post.schema.json)
+- **Why:** the shared CRUD sorts by `order`, and Firestore drops documents without the field. Posts
+  had none, so they never listed and couldn't be reordered.
+- **Since:** 2026-12-28
